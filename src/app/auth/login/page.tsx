@@ -2,21 +2,31 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
+import { loginUser } from "@/services/auth";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // Simulate auth — replace with real auth logic
-    setTimeout(() => {
-      window.location.href = "/dashboard";
-    }, 1200);
+    setError("");
+
+    try {
+      await loginUser({ email, password });
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to sign in.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -61,7 +71,8 @@ export default function LoginPage() {
                 style={{
                   width: 40,
                   height: 40,
-                  background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                  background: "#fff",
+                  // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
                   borderRadius: 10,
                   display: "flex",
                   alignItems: "center",
@@ -71,10 +82,15 @@ export default function LoginPage() {
                   color: "#fff",
                 }}
               >
-                QE
+                <img
+                  src="/logo.png"
+                  alt="BitEx AI Logo"
+                  width={50}
+                  height={50}
+                />
               </div>
               <span style={{ fontWeight: 700, fontSize: 22, color: "#fff" }}>
-                QuantEdge
+                BitEx AI
               </span>
             </div>
           </Link>
@@ -235,6 +251,21 @@ export default function LoginPage() {
               </Link>
             </div>
 
+            {error ? (
+              <div
+                style={{
+                  background: "rgba(239,68,68,0.08)",
+                  border: "1px solid rgba(239,68,68,0.25)",
+                  borderRadius: 10,
+                  padding: "10px 14px",
+                  color: "#fecaca",
+                  fontSize: 13,
+                  marginBottom: 16,
+                }}
+              >
+                {error}
+              </div>
+            ) : null}
             <button
               type="submit"
               disabled={loading}

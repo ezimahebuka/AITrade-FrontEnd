@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+export const dynamic = "force-dynamic";
+
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Lock, Eye, EyeOff, ArrowRight, CheckCircle } from "lucide-react";
+import { resetPassword } from "@/services/auth";
 
 function StrengthBar({ password }: { password: string }) {
   const getStrength = () => {
@@ -43,6 +47,8 @@ function StrengthBar({ password }: { password: string }) {
 }
 
 export default function ResetPasswordPage() {
+  const router = useRouter();
+  const [token, setToken] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -51,8 +57,15 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (token === null) {
+      return;
+    }
+    if (!token) {
+      setError("Reset token is missing from the link.");
+      return;
+    }
     if (password !== confirm) {
       setError("Passwords do not match.");
       return;
@@ -61,13 +74,27 @@ export default function ResetPasswordPage() {
       setError("Password must be at least 8 characters.");
       return;
     }
+
     setError("");
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+
+    try {
+      await resetPassword({ token, password });
       setDone(true);
-    }, 1400);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to reset password.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    setToken(params.get("token") || "");
+  }, []);
 
   return (
     <div
@@ -108,22 +135,23 @@ export default function ResetPasswordPage() {
           >
             <div
               style={{
-                width: 38,
-                height: 38,
-                background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
-                borderRadius: 9,
+                width: 40,
+                height: 40,
+                background: "#fff",
+                // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                borderRadius: 10,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 fontWeight: 800,
-                fontSize: 15,
+                fontSize: 16,
                 color: "#fff",
               }}
             >
-              QE
+              <img src="/logo.png" alt="BitEx AI Logo" width={50} height={50} />
             </div>
             <span style={{ fontWeight: 700, fontSize: 20, color: "#fff" }}>
-              QuantEdge
+              BitEx AI
             </span>
           </Link>
         </div>
@@ -142,6 +170,11 @@ export default function ResetPasswordPage() {
                 <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
                   Set new password
                 </h2>
+                {token !== null && !token && (
+                  <p style={{ color: "#fca5a5", fontSize: 13, marginTop: 8 }}>
+                    Reset token missing. Please use the link sent to your email.
+                  </p>
+                )}
                 <p style={{ color: "#6b7280", fontSize: 14, lineHeight: 1.6 }}>
                   Choose a strong password. You&apos;ll use this to sign in
                   going forward.
@@ -262,8 +295,7 @@ export default function ResetPasswordPage() {
                         width: "100%",
                         padding: "12px 40px 12px 38px",
                         background: "#0d0a1a",
-                        border:
-                          "1px solid confirm && confirm !== password ? '#ef4444' : '#374151'",
+                        border: "1px solid #374151",
                         borderRadius: 8,
                         color: "#fff",
                         fontSize: 14,

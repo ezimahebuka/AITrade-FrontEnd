@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Eye,
@@ -12,6 +13,7 @@ import {
   CheckCircle,
   Gift,
 } from "lucide-react";
+import { signupUser } from "@/services/auth";
 
 const benefits = [
   "$10,000 demo account — no real money needed",
@@ -21,6 +23,7 @@ const benefits = [
 ];
 
 export default function SignupPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     firstName: "",
@@ -31,6 +34,7 @@ export default function SignupPage() {
     agreed: false,
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const update = (field: string, value: string | boolean) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -46,12 +50,27 @@ export default function SignupPage() {
 
   const strength = passwordStrength(form.password);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      window.location.href = "/dashboard";
-    }, 1200);
+    setError("");
+
+    try {
+      await signupUser({
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        password: form.password,
+        referralCode: form.referralCode,
+      });
+      router.push("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to create account.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -89,7 +108,8 @@ export default function SignupPage() {
               style={{
                 width: 36,
                 height: 36,
-                background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                background: "#fff",
+                // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
                 borderRadius: 8,
                 display: "flex",
                 alignItems: "center",
@@ -99,10 +119,10 @@ export default function SignupPage() {
                 color: "#fff",
               }}
             >
-              QE
+              <img src="/logo.png" alt="BitEx AI Logo" width={50} height={50} />
             </div>
             <span style={{ fontWeight: 700, fontSize: 20, color: "#fff" }}>
-              QuantEdge
+              BitEx AI
             </span>
           </div>
         </Link>
@@ -213,7 +233,8 @@ export default function SignupPage() {
                   style={{
                     width: 36,
                     height: 36,
-                    background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                    background: "#fff",
+                    // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
                     borderRadius: 8,
                     display: "flex",
                     alignItems: "center",
@@ -223,10 +244,15 @@ export default function SignupPage() {
                     color: "#fff",
                   }}
                 >
-                  QE
+                  <img
+                    src="/logo.png"
+                    alt="BitEx AI Logo"
+                    width={50}
+                    height={50}
+                  />
                 </div>
                 <span style={{ fontWeight: 700, fontSize: 20, color: "#fff" }}>
-                  QuantEdge
+                  BitEx AI
                 </span>
               </div>
             </Link>
@@ -257,6 +283,21 @@ export default function SignupPage() {
           </p>
 
           <form onSubmit={handleSubmit}>
+            {error ? (
+              <div
+                style={{
+                  background: "rgba(239,68,68,0.08)",
+                  border: "1px solid rgba(239,68,68,0.25)",
+                  borderRadius: 10,
+                  padding: "10px 14px",
+                  color: "#fecaca",
+                  fontSize: 13,
+                  marginBottom: 16,
+                }}
+              >
+                {error}
+              </div>
+            ) : null}
             {/* Name row */}
             <div
               style={{

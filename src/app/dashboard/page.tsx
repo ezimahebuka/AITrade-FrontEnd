@@ -13,13 +13,24 @@ import {
   Bell,
   Settings,
   LogOut,
+  ChevronLeft,
 } from "lucide-react";
 import { useLivePrices } from "@/hooks/useLivePrices";
+import { useAuth } from "@/hooks/useAuth";
 import ChartTab from "./components/ChartTab";
 import DealsTab from "./components/DealsTab";
 import RobotTab from "./components/RobotTab";
 import SupportTab from "./components/SupportTab";
 import AccountTab from "./components/AccountTab";
+import AccountInfoPage from "./account-information/page";
+import ManagerPage from "./account-manager/page";
+import TransactionsPage from "./transactions/page";
+import IdentityPage from "./identity-verification/page";
+import ReferralsPage from "./referrals/page";
+import ConnectedBrokersPage from "./connected-brokers/page";
+import ConnectWalletPage from "./connect-your-wallet/page";
+import LanguagePage from "./language/page";
+import WithdrawalLimitsPage from "./withdrawal-limits/page";
 import Link from "next/link";
 
 const tabs = [
@@ -39,6 +50,7 @@ function formatPrice(price: number) {
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState("chart");
   const { prices } = useLivePrices(15000);
+  const { user, logout, reloadUser } = useAuth();
 
   const renderTab = () => {
     switch (activeTab) {
@@ -46,12 +58,39 @@ export default function DashboardPage() {
         return <ChartTab />;
       case "deals":
         return <DealsTab />;
+      case "transactions":
+        return <TransactionsPage />;
+      case "security":
+        return <SupportTab />; // reuse SupportTab for security if needed
       case "robot":
         return <RobotTab />;
       case "support":
         return <SupportTab />;
       case "account":
-        return <AccountTab />;
+        return (
+          <AccountTab
+            user={user}
+            logout={logout}
+            reloadUser={reloadUser}
+            onSelect={(s) => setActiveTab(s)}
+          />
+        );
+      case "account-information":
+        return <AccountInfoPage />;
+      case "account-manager":
+        return <ManagerPage />;
+      case "identity-verification":
+        return <IdentityPage />;
+      case "referrals":
+        return <ReferralsPage />;
+      case "connected-brokers":
+        return <ConnectedBrokersPage />;
+      case "connect-your-wallet":
+        return <ConnectWalletPage />;
+      case "language":
+        return <LanguagePage />;
+      case "withdrawal-limits":
+        return <WithdrawalLimitsPage />;
       default:
         return <ChartTab />;
     }
@@ -81,22 +120,28 @@ export default function DashboardPage() {
             >
               <div
                 style={{
-                  width: 36,
-                  height: 36,
-                  background: "linear-gradient(135deg,#5b21b6,#8b5cf6)",
-                  borderRadius: 9,
+                  width: 40,
+                  height: 40,
+                  background: "#fff",
+                  // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                  borderRadius: 10,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontWeight: 800,
-                  fontSize: 14,
+                  fontSize: 16,
                   color: "#fff",
                 }}
               >
-                QE
+                <img
+                  src="/logo.png"
+                  alt="BitEx AI Logo"
+                  width={50}
+                  height={50}
+                />
               </div>
               <span style={{ fontWeight: 700, fontSize: 17, color: "#fff" }}>
-                QuantEdge
+                BitEx AI
               </span>
             </Link>
           </div>
@@ -263,23 +308,47 @@ export default function DashboardPage() {
               zIndex: 30,
             }}
           >
-            <div>
-              <span
-                style={{
-                  fontSize: 18,
-                  fontWeight: 700,
-                  textTransform: "capitalize",
-                }}
-              >
-                {activeTab}
-              </span>
-              <span style={{ fontSize: 12, color: "#6b7280", marginLeft: 10 }}>
-                {new Date().toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              {!["chart", "deals", "robot", "support", "account"].includes(
+                activeTab,
+              ) && (
+                <button
+                  onClick={() => setActiveTab("account")}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 10px",
+                    background: "transparent",
+                    border: "1px solid transparent",
+                    color: "#cbd5e1",
+                    cursor: "pointer",
+                    borderRadius: 8,
+                  }}
+                >
+                  <ChevronLeft size={16} /> Back
+                </button>
+              )}
+              <div>
+                <span
+                  style={{
+                    fontSize: 18,
+                    fontWeight: 700,
+                    textTransform: "capitalize",
+                  }}
+                >
+                  {activeTab}
+                </span>
+                <span
+                  style={{ fontSize: 12, color: "#6b7280", marginLeft: 10 }}
+                >
+                  {new Date().toLocaleDateString("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+              </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <button

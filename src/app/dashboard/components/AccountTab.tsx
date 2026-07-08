@@ -12,14 +12,29 @@ import {
   Wallet,
   UserCog,
   Languages,
-  LogOut,
   Camera,
   ChevronRight,
+  LogOut,
 } from "lucide-react";
-import NextLink from "next/link";
+import Link from "next/link";
+import type { AuthUser } from "@/services/auth";
 
-export default function AccountTab() {
-  const [kycStatus] = useState<"verified" | "unverified">("unverified");
+export default function AccountTab({
+  user,
+  logout,
+  reloadUser,
+  onSelect,
+}: {
+  user: AuthUser | null;
+  logout: () => void;
+  reloadUser?: () => Promise<void>;
+  onSelect?: (slug: string) => void;
+}) {
+  const [kycStatus, setKycStatus] = useState<"verified" | "unverified">(
+    user?.identityVerified ? "verified" : "unverified",
+  );
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   const menuItems = [
     {
@@ -148,7 +163,7 @@ export default function AccountTab() {
                 textOverflow: "ellipsis",
               }}
             >
-              Kenneth
+              {user ? `${user.firstName} ${user.lastName}` : "BitEx AI Trader"}
             </div>
             <div
               style={{
@@ -159,7 +174,7 @@ export default function AccountTab() {
                 textOverflow: "ellipsis",
               }}
             >
-              e*************h@gmail.com
+              {user?.email ?? "No email available"}
             </div>
           </div>
         </div>
@@ -198,6 +213,33 @@ export default function AccountTab() {
           </div>
           {kycStatus !== "verified" && (
             <button
+              onClick={async () => {
+                setSaving(true);
+                setMessage(null);
+                try {
+                  const res = await fetch("/api/dashboard/identity", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({}),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setMessage(data.error || "Verification failed.");
+                  } else {
+                    setKycStatus("verified");
+                    setMessage("Identity verified successfully.");
+                    if (reloadUser) await reloadUser();
+                  }
+                } catch (err) {
+                  setMessage(
+                    err instanceof Error ? err.message : "Verification failed.",
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              disabled={saving}
               style={{
                 padding: "7px 14px",
                 background: "#f59e0b",
@@ -209,10 +251,14 @@ export default function AccountTab() {
                 cursor: "pointer",
                 flexShrink: 0,
                 whiteSpace: "nowrap",
+                opacity: saving ? 0.7 : 1,
               }}
             >
-              Verify Now
+              {saving ? "Verifying…" : "Verify Now"}
             </button>
+          )}
+          {message && (
+            <div style={{ color: "#f59e0b", marginLeft: 10 }}>{message}</div>
           )}
         </div>
 
@@ -299,49 +345,67 @@ export default function AccountTab() {
 
       {/* Menu items */}
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {menuItems.map((item) => (
-          <button
-            key={item.label}
-            style={{
-              background: "#111827",
-              border: "1px solid #1f2937",
-              borderRadius: 12,
-              padding: "14px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 14,
-              cursor: "pointer",
-              width: "100%",
-              textAlign: "left",
-              color: "#fff",
-            }}
-          >
-            <span style={{ color: "#9ca3af", flexShrink: 0 }}>{item.icon}</span>
-            <span style={{ flex: 1 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>
-                {item.label}
-              </span>
-              {item.sub && (
-                <span
-                  style={{
-                    fontSize: 12,
-                    color:
-                      (item as { subColor?: string }).subColor ?? "#6b7280",
-                    marginLeft: 8,
-                  }}
-                >
-                  {item.sub}
+        {menuItems.map((item) => {
+          const slug = item.label.toLowerCase().replace(/ /g, "-");
+          return (
+            <button
+              key={item.label}
+              onClick={() => onSelect?.(slug)}
+              style={{
+                textDecoration: "none",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                margin: 0,
+              }}
+            >
+              <div
+                style={{
+                  background: "#111827",
+                  border: "1px solid #1f2937",
+                  borderRadius: 12,
+                  padding: "14px 16px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 14,
+                  cursor: "pointer",
+                  width: "100%",
+                  textAlign: "left",
+                  color: "#fff",
+                }}
+              >
+                <span style={{ color: "#9ca3af", flexShrink: 0 }}>
+                  {item.icon}
                 </span>
-              )}
-            </span>
-            <ChevronRight size={16} color="#4b5563" />
-          </button>
-        ))}
+                <span style={{ flex: 1 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>
+                    {item.label}
+                  </span>
+                  {item.sub && (
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color:
+                          (item as { subColor?: string }).subColor ?? "#6b7280",
+                        marginLeft: 8,
+                      }}
+                    >
+                      {item.sub}
+                    </span>
+                  )}
+                </span>
+                <ChevronRight size={16} color="#4b5563" />
+              </div>
+            </button>
+          );
+        })}
 
         {/* Sign out */}
-        <NextLink
-          href="/"
+        <button
+          type="button"
+          onClick={logout}
           style={{
+            width: "100%",
             background: "#111827",
             border: "1px solid #1f2937",
             borderRadius: 12,
@@ -351,6 +415,7 @@ export default function AccountTab() {
             gap: 14,
             cursor: "pointer",
             textDecoration: "none",
+            color: "#fca5a5",
           }}
         >
           <LogOut size={18} color="#ef4444" />
@@ -360,7 +425,7 @@ export default function AccountTab() {
             Sign Out
           </span>
           <ChevronRight size={16} color="#4b5563" />
-        </NextLink>
+        </button>
       </div>
     </div>
   );

@@ -3,19 +3,29 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Mail, ArrowLeft, ArrowRight, CheckCircle } from "lucide-react";
+import { forgotPassword } from "@/services/auth";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    setError("");
+
+    try {
+      await forgotPassword({ email });
       setSent(true);
-    }, 1400);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to send reset link.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -57,22 +67,23 @@ export default function ForgotPasswordPage() {
           >
             <div
               style={{
-                width: 38,
-                height: 38,
-                background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
-                borderRadius: 9,
+                width: 40,
+                height: 40,
+                background: "#fff",
+                // background: "linear-gradient(135deg, #5b21b6, #8b5cf6)",
+                borderRadius: 10,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 fontWeight: 800,
-                fontSize: 15,
+                fontSize: 16,
                 color: "#fff",
               }}
             >
-              QE
+              <img src="/logo.png" alt="BitEx AI Logo" width={50} height={50} />
             </div>
             <span style={{ fontWeight: 700, fontSize: 20, color: "#fff" }}>
-              QuantEdge
+              BitEx AI
             </span>
           </Link>
         </div>
@@ -98,6 +109,21 @@ export default function ForgotPasswordPage() {
               </div>
 
               <form onSubmit={handleSubmit}>
+                {error ? (
+                  <div
+                    style={{
+                      background: "rgba(239,68,68,0.08)",
+                      border: "1px solid rgba(239,68,68,0.25)",
+                      borderRadius: 10,
+                      padding: "10px 14px",
+                      color: "#fecaca",
+                      fontSize: 13,
+                      marginBottom: 16,
+                    }}
+                  >
+                    {error}
+                  </div>
+                ) : null}
                 <div style={{ marginBottom: 20 }}>
                   <label
                     style={{

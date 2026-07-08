@@ -35,7 +35,7 @@ const faqs = [
 const messages = [
   {
     from: "support",
-    text: "Hi! Welcome to QuantEdge support. How can we help you today?",
+    text: "Hi! Welcome to BitEx AI support. How can we help you today?",
     time: "Just now",
   },
 ];

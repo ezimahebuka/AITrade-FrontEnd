@@ -131,7 +131,8 @@ export default function LandingPage() {
               style={{
                 width: 32,
                 height: 32,
-                background: "linear-gradient(135deg,#5b21b6,#8b5cf6)",
+                background: "#fff",
+                // background: "linear-gradient(135deg,#5b21b6,#8b5cf6)",
                 borderRadius: 8,
                 display: "flex",
                 alignItems: "center",
@@ -142,10 +143,10 @@ export default function LandingPage() {
                 flexShrink: 0,
               }}
             >
-              QE
+              <img src="/logo.png" alt="BitEx AI Logo" width={50} height={50} />
             </div>
             <span style={{ fontWeight: 700, fontSize: 18, color: "#fff" }}>
-              QuantEdge
+              BitEx AI
             </span>
           </Link>
 
@@ -830,7 +831,8 @@ export default function LandingPage() {
               style={{
                 width: 22,
                 height: 22,
-                background: "linear-gradient(135deg,#5b21b6,#8b5cf6)",
+                background: "#fff",
+                // background: "linear-gradient(135deg,#5b21b6,#8b5cf6)",
                 borderRadius: 5,
                 display: "flex",
                 alignItems: "center",
@@ -840,14 +842,15 @@ export default function LandingPage() {
                 color: "#fff",
               }}
             >
-              QE
+              <img src="/logo.png" alt="BitEx AI Logo" width={20} height={20} />
             </div>
             <span style={{ color: "#6b7280", fontWeight: 600, fontSize: 13 }}>
-              QuantEdge
+              BitEx AI
             </span>
           </div>
           <div style={{ color: "#4b5563", fontSize: 12, textAlign: "center" }}>
-            © 2025 QuantEdge. All rights reserved. Trading involves risk.
+            © {new Date().getFullYear()} BitEx AI. All rights reserved. Trading
+            involves risk.
           </div>
           <div
             style={{
