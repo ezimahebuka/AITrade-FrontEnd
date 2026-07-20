@@ -1,45 +1,119 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { Briefcase } from "lucide-react";
 
-const mockDeals = [
-  {
-    id: 1,
-    pair: "BTC/USD",
-    type: "BUY",
-    amount: 500,
-    profit: 47.2,
-    status: "closed",
-    time: "2h ago",
-  },
-  {
-    id: 2,
-    pair: "ETH/USD",
-    type: "SELL",
-    amount: 300,
-    profit: -12.5,
-    status: "closed",
-    time: "5h ago",
-  },
-  {
-    id: 3,
-    pair: "EUR/USD",
-    type: "BUY",
-    amount: 1000,
-    profit: 18.9,
-    status: "closed",
-    time: "1d ago",
-  },
-];
+interface TransactionDeal {
+  _id: string;
+  type: string;
+  amount: number;
+  currency: string;
+  pair?: string;
+  side?: string;
+  profit?: number;
+  date: string;
+  description: string;
+  status: string;
+}
+
+function formatAmount(amount: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+    }).format(amount);
+  } catch {
+    return `${amount} ${currency}`;
+  }
+}
+
+function formatTime(dateValue: string) {
+  const date = new Date(dateValue);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  if (diffHours < 1) return "Less than 1h ago";
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return `${Math.floor(diffHours / 24)}d ago`;
+}
 
 export default function DealsTab() {
-  const hasDeals = mockDeals.length > 0;
+  const [deals, setDeals] = useState<TransactionDeal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadDeals() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const res = await fetch("/api/dashboard/transactions");
+        if (!res.ok) {
+          const payload = await res.json().catch(() => null);
+          throw new Error(payload?.error || "Failed to load deals.");
+        }
+        const data = await res.json();
+        setDeals(data.transactions || []);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Unable to load deals.";
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDeals();
+  }, []);
+
+  const summary = useMemo(() => {
+    const totalTrades = deals.length;
+    const totalProfit = deals.reduce(
+      (sum, deal) => sum + (deal.profit ?? 0),
+      0,
+    );
+    const winCount = deals.filter((deal) => (deal.profit ?? 0) > 0).length;
+    const winRate =
+      totalTrades > 0 ? Math.round((winCount / totalTrades) * 100) : 0;
+
+    return { totalTrades, totalProfit, winRate };
+  }, [deals]);
 
   return (
     <div style={{ padding: "20px 16px 80px" }}>
       <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 20 }}>Deals</h2>
 
-      {!hasDeals ? (
+      {error && (
+        <div
+          style={{
+            background: "rgba(239,68,68,0.08)",
+            border: "1px solid rgba(239,68,68,0.25)",
+            borderRadius: 12,
+            padding: 16,
+            color: "#fecaca",
+            marginBottom: 16,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div
+          style={{
+            background: "#111827",
+            border: "1px solid #1f2937",
+            borderRadius: 12,
+            padding: 20,
+            textAlign: "center",
+            color: "#6b7280",
+            fontSize: 14,
+          }}
+        >
+          Loading deals...
+        </div>
+      ) : deals.length === 0 ? (
         <div
           style={{
             background: "#111827",
@@ -55,7 +129,6 @@ export default function DealsTab() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {/* Summary cards */}
           <div
             style={{
               display: "grid",
@@ -67,22 +140,25 @@ export default function DealsTab() {
             {[
               {
                 label: "Total Trades",
-                value: mockDeals.length.toString(),
+                value: summary.totalTrades.toString(),
                 color: "#5b21b6",
               },
               {
                 label: "Total Profit",
-                value: `$${mockDeals.reduce((s, d) => s + d.profit, 0).toFixed(2)}`,
+                value: formatAmount(
+                  summary.totalProfit,
+                  deals[0]?.currency || "USD",
+                ),
                 color: "#10b981",
               },
               {
                 label: "Win Rate",
-                value: `${Math.round((mockDeals.filter((d) => d.profit > 0).length / mockDeals.length) * 100)}%`,
+                value: `${summary.winRate}%`,
                 color: "#f59e0b",
               },
-            ].map((s) => (
+            ].map((item) => (
               <div
-                key={s.label}
+                key={item.label}
                 style={{
                   background: "#111827",
                   border: "1px solid #1f2937",
@@ -95,13 +171,15 @@ export default function DealsTab() {
                   style={{
                     fontSize: 18,
                     fontWeight: 800,
-                    color: s.color,
+                    color: item.color,
                     marginBottom: 2,
                   }}
                 >
-                  {s.value}
+                  {item.value}
                 </div>
-                <div style={{ fontSize: 11, color: "#6b7280" }}>{s.label}</div>
+                <div style={{ fontSize: 11, color: "#6b7280" }}>
+                  {item.label}
+                </div>
               </div>
             ))}
           </div>
@@ -128,9 +206,9 @@ export default function DealsTab() {
             </span>
           </div>
 
-          {mockDeals.map((deal) => (
+          {deals.map((deal) => (
             <div
-              key={deal.id}
+              key={deal._id}
               style={{
                 background: "#111827",
                 border: "1px solid #1f2937",
@@ -147,7 +225,7 @@ export default function DealsTab() {
                     width: 40,
                     height: 40,
                     background:
-                      deal.type === "BUY"
+                      deal.type.toLowerCase() === "deposit"
                         ? "rgba(16,185,129,0.15)"
                         : "rgba(239,68,68,0.15)",
                     borderRadius: 10,
@@ -156,17 +234,22 @@ export default function DealsTab() {
                     justifyContent: "center",
                     fontSize: 11,
                     fontWeight: 800,
-                    color: deal.type === "BUY" ? "#10b981" : "#ef4444",
+                    color:
+                      deal.type.toLowerCase() === "deposit"
+                        ? "#10b981"
+                        : "#ef4444",
                   }}
                 >
-                  {deal.type}
+                  {deal.type.toUpperCase()}
                 </div>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 700 }}>
-                    {deal.pair}
+                    {deal.pair || deal.description || deal.currency}
                   </div>
                   <div style={{ fontSize: 12, color: "#6b7280" }}>
-                    ${deal.amount.toLocaleString()} · {deal.time}
+                    {deal.side ? `${deal.side.toUpperCase()} · ` : ""}
+                    {formatAmount(deal.amount, deal.currency)} ·{" "}
+                    {formatTime(deal.date)}
                   </div>
                 </div>
               </div>
@@ -175,10 +258,12 @@ export default function DealsTab() {
                   style={{
                     fontSize: 16,
                     fontWeight: 700,
-                    color: deal.profit >= 0 ? "#10b981" : "#ef4444",
+                    color: (deal.profit ?? 0) >= 0 ? "#10b981" : "#ef4444",
                   }}
                 >
-                  {deal.profit >= 0 ? "+" : ""}${deal.profit.toFixed(2)}
+                  {deal.profit != null
+                    ? `${deal.profit >= 0 ? "+" : ""}${formatAmount(deal.profit, deal.currency)}`
+                    : formatAmount(deal.amount, deal.currency)}
                 </div>
                 <div
                   style={{

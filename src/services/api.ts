@@ -3,11 +3,13 @@ export async function apiPost<T = any>(
   body: unknown,
   token?: string,
 ): Promise<T> {
+  const authToken = token || getAuthToken();
   const res = await fetch(path, {
     method: "POST",
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -23,11 +25,13 @@ export async function apiGet<T = any>(
   path: string,
   token?: string,
 ): Promise<T> {
+  const authToken = token || getAuthToken();
   const res = await fetch(path, {
     method: "GET",
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
   });
 

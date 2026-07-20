@@ -1,4 +1,4 @@
-import { apiGet, apiPost, clearAuthToken } from "./api";
+import { apiGet, apiPost, clearAuthToken, setAuthToken } from "./api";
 
 export interface AuthUser {
   id: string;
@@ -25,13 +25,17 @@ export async function signupUser(payload: {
   referralCode?: string;
 }) {
   const response = await apiPost<AuthResponse>("/api/auth/signup", payload);
-  // server sets httpOnly cookie; still return response for client use
+  if (response?.token) {
+    setAuthToken(response.token);
+  }
   return response;
 }
 
 export async function loginUser(payload: { email: string; password: string }) {
   const response = await apiPost<AuthResponse>("/api/auth/login", payload);
-  // server sets httpOnly cookie; still return response for client use
+  if (response?.token) {
+    setAuthToken(response.token);
+  }
   return response;
 }
 

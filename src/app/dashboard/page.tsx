@@ -387,7 +387,9 @@ export default function DashboardPage() {
                   fontWeight: 700,
                 }}
               >
-                K
+                {user?.firstName && user?.lastName
+                  ? user.firstName[0] + user.lastName[0].toUpperCase()
+                  : "U"}
               </div>
             </div>
           </div>

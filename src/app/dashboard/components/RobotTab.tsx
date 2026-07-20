@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Play, Square, Info } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Play, Square, Info, Zap } from "lucide-react";
 
 const strategies = [
   {
@@ -13,7 +13,7 @@ const strategies = [
     min: 100,
     profitInterval: "Every 5 mins",
     capital: "Returned after trade",
-    desc: "Estimated 24 hour returns range from 8% to 14%, depending on market conditions. Minimum Amount: $100",
+    desc: "Quick entries and exits on high momentum moves. Minimum Amount: $100",
   },
   {
     id: "swing",
@@ -22,9 +22,9 @@ const strategies = [
     returnRange: "15% – 30%",
     period: "7 days",
     min: 500,
-    profitInterval: "Daily",
-    capital: "Returned after cycle",
-    desc: "Medium-term positions riding momentum. Estimated 7-day returns 15%–30%. Minimum Amount: $500",
+    profitInterval: "Every 5 mins",
+    capital: "Returned after trade",
+    desc: "Catches medium-term momentum across crypto and forex. Minimum Amount: $500",
   },
   {
     id: "grid",
@@ -33,18 +33,54 @@ const strategies = [
     returnRange: "5% – 12%",
     period: "24hrs",
     min: 250,
-    profitInterval: "Every 15 mins",
-    capital: "Retained in grid",
-    desc: "Automated buy/sell at set intervals. Estimated 24hr returns 5%–12%. Minimum Amount: $250",
+    profitInterval: "Every 5 mins",
+    capital: "Returned after trade",
+    desc: "Automated buy/sell grid orders around a range. Minimum Amount: $250",
   },
 ];
+
+interface RobotState {
+  active: boolean;
+  strategy: string;
+  amount: number;
+  accountType: string;
+  pair: string;
+  side: string;
+  profitIntervalMinutes: number;
+  targetReturnPercent: number;
+  totalProfit: number;
+  startedAt: string;
+  endsAt: string;
+  status: string;
+}
+
+const formatCurrency = (value: number | string) => {
+  const amount = typeof value === "string" ? Number(value) : value;
+  if (Number.isNaN(amount)) return "$0";
+  return `$${amount.toFixed(2)}`;
+};
+
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString);
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+  });
+};
 
 export default function RobotTab() {
   const [account, setAccount] = useState<"DEMO" | "LIVE">("DEMO");
   const [tradeAmount, setTradeAmount] = useState("");
   const [selectedStrategy, setSelectedStrategy] = useState(strategies[0]);
+  const [robotState, setRobotState] = useState<RobotState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadingState, setLoadingState] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const chartCanvas = useRef<HTMLCanvasElement>(null);
+  const chartHistory = useRef<number[]>([]);
 
   const estimatedLow = tradeAmount
     ? (parseFloat(tradeAmount) * 0.08).toFixed(2)
@@ -53,32 +89,174 @@ export default function RobotTab() {
     ? (parseFloat(tradeAmount) * 0.14).toFixed(2)
     : "0";
 
+  useEffect(() => {
+    async function fetchRobot() {
+      setLoadingState(true);
+      try {
+        const res = await fetch("/api/dashboard/robot");
+        if (!res.ok) throw new Error("Failed to load robot status.");
+        const data = await res.json();
+        if (data.robotState) {
+          setRobotState(data.robotState);
+          setIsRunning(data.robotState.active);
+          if (data.robotState.amount) setTradeAmount(data.robotState.amount.toString());
+          const strategy = strategies.find((s) => s.id === data.robotState.strategy);
+          if (strategy) setSelectedStrategy(strategy);
+          setAccount(data.robotState.accountType === "LIVE" ? "LIVE" : "DEMO");
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unable to load robot status.");
+      } finally {
+        setLoadingState(false);
+      }
+    }
+    fetchRobot();
+  }, []);
+
+  useEffect(() => {
+    const canvas = chartCanvas.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+
+    if (chartHistory.current.length === 0) {
+      let current = h / 2;
+      for (let i = 0; i < 80; i += 1) {
+        current = Math.max(18, Math.min(h - 18, current + (Math.random() - 0.5) * 10));
+        chartHistory.current.push(current);
+      }
+    }
+
+    let frame = 0;
+    const draw = () => {
+      const points = chartHistory.current;
+      const step = w / (points.length - 1);
+      const positive = (robotState?.totalProfit ?? 0) >= 0;
+      const color = positive ? "#10b981" : "#ef4444";
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(0, (h / 4) * i);
+        ctx.lineTo(w, (h / 4) * i);
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      points.forEach((y, index) => {
+        const x = index * step;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const last = points[points.length - 1];
+      const next = Math.max(18, Math.min(h - 18, last + (Math.random() - 0.5) * 6));
+      points.push(next);
+      if (points.length > 80) points.shift();
+      frame = requestAnimationFrame(draw);
+    };
+
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [robotState]);
+
+  const runRobot = async (action: "start" | "stop") => {
+    setError(null);
+    if (action === "start") {
+      if (!tradeAmount || parseFloat(tradeAmount) <= 0) {
+        setError("Enter a valid trade amount before starting the robot.");
+        return;
+      }
+      if (parseFloat(tradeAmount) < selectedStrategy.min) {
+        setError(`The selected strategy requires at least $${selectedStrategy.min}.`);
+        return;
+      }
+    }
+
+    try {
+      const res = await fetch("/api/dashboard/robot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          strategy: selectedStrategy.id,
+          amount: Number(tradeAmount),
+          accountType: account,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unable to update robot state.");
+      setRobotState(data.robotState);
+      setIsRunning(data.robotState.active);
+      if (action === "start") {
+        setTradeAmount(data.robotState.amount.toString());
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update robot state.");
+    }
+  };
+
+  const robotProgress = useMemo(() => {
+    if (!robotState) return 0;
+    const now = Date.now();
+    const started = new Date(robotState.startedAt).getTime();
+    const ends = new Date(robotState.endsAt).getTime();
+    const elapsed = Math.max(0, now - started);
+    return Math.min(100, Math.round((elapsed / (ends - started)) * 100));
+  }, [robotState]);
+
+  const completedRate = useMemo(() => {
+    if (!robotState) return 0;
+    return Math.min(100, Math.max(0, robotProgress));
+  }, [robotProgress, robotState]);
+
+  const chartLabel = robotState?.pair
+    ? `${robotState.pair} · ${robotState.side}`
+    : "Market pair selected by robot";
+
   return (
     <div style={{ padding: "20px 16px 80px" }}>
-      {/* Header */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           marginBottom: 24,
+          gap: 12,
         }}
       >
-        <h2 style={{ fontSize: 22, fontWeight: 700 }}>Setup Robot</h2>
+        <div>
+          <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 6 }}>
+            AI Trading Robot
+          </h2>
+          <p style={{ color: "#9ca3af", margin: 0, fontSize: 14 }}>
+            Build your own auto-trade bot. It selects a market and captures
+            profit every 5 minutes for 24 hours.
+          </p>
+        </div>
         <button
           onClick={() => setShowInfo(!showInfo)}
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 4,
-            background: "none",
-            border: "none",
-            color: "#6b7280",
+            gap: 6,
+            background: "#111827",
+            border: "1px solid #374151",
+            borderRadius: 12,
+            padding: "10px 14px",
+            color: "#9ca3af",
             cursor: "pointer",
-            fontSize: 13,
           }}
         >
-          <Info size={15} /> How it works?
+          <Info size={16} /> How it works
         </button>
       </div>
 
@@ -91,17 +269,16 @@ export default function RobotTab() {
             padding: 16,
             marginBottom: 20,
             color: "#93c5fd",
-            fontSize: 13,
+            fontSize: 14,
             lineHeight: 1.6,
           }}
         >
-          Set your trade amount, choose Demo or Live, select a strategy, then
-          hit &ldquo;Start Robot&rdquo;. The bot will execute trades
-          automatically based on market signals.
+          Once the robot starts, it reserves the trade amount and selects a
+          market. The bot takes profit every 5 minutes and runs for 24 hours.
+          Profit events are added to your Deals and Transaction history.
         </div>
       )}
 
-      {/* Trade Amount + Account Type */}
       <div
         style={{
           display: "grid",
@@ -139,6 +316,7 @@ export default function RobotTab() {
               value={tradeAmount}
               onChange={(e) => setTradeAmount(e.target.value)}
               placeholder="0"
+              disabled={robotState?.active}
               style={{
                 width: "100%",
                 padding: "13px 14px 13px 26px",
@@ -172,16 +350,19 @@ export default function RobotTab() {
               <button
                 key={acc}
                 onClick={() => setAccount(acc)}
+                disabled={robotState?.active}
                 style={{
                   padding: "13px 0",
                   background: account === acc ? "transparent" : "#111827",
                   border:
-                    account === acc ? "2px solid #5b21b6" : "1px solid #374151",
+                    account === acc
+                      ? "2px solid #5b21b6"
+                      : "1px solid #374151",
                   borderRadius: 10,
                   color: account === acc ? "#fff" : "#9ca3af",
                   fontWeight: 700,
                   fontSize: 14,
-                  cursor: "pointer",
+                  cursor: robotState?.active ? "not-allowed" : "pointer",
                 }}
               >
                 {acc}
@@ -191,36 +372,65 @@ export default function RobotTab() {
         </div>
       </div>
 
-      {/* Estimated Profits */}
-      <div style={{ marginBottom: 20 }}>
-        <div
-          style={{
-            fontSize: 13,
-            color: "#9ca3af",
-            textAlign: "center",
-            marginBottom: 8,
-          }}
-        >
-          Estimated Profits in 24hrs
-        </div>
-        <div
-          style={{
-            background: "#111827",
-            border: "1px solid #1f2937",
-            borderRadius: 10,
-            padding: "14px",
-            textAlign: "center",
-            fontSize: 20,
-            fontWeight: 800,
-          }}
-        >
-          <span style={{ color: "#10b981" }}>${estimatedLow}</span>
-          <span style={{ color: "#6b7280", margin: "0 8px" }}>—</span>
-          <span style={{ color: "#10b981" }}>${estimatedHigh}</span>
-        </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr 1fr",
+          gap: 10,
+          marginBottom: 24,
+        }}
+      >
+        {[
+          {
+            label: "Estimated 24h Profit",
+            value: `${formatCurrency(estimatedLow)} — ${formatCurrency(estimatedHigh)}`,
+            color: "#10b981",
+          },
+          {
+            label: "Profit Interval",
+            value: "Every 5 mins",
+            color: "#a78bfa",
+          },
+          {
+            label: "Duration",
+            value: "24 hrs",
+            color: "#f59e0b",
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            style={{
+              background: "#111827",
+              border: "1px solid #1f2937",
+              borderRadius: 12,
+              padding: 16,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 12,
+                color: "#6b7280",
+                marginBottom: 8,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                fontWeight: 700,
+              }}
+            >
+              {item.label}
+            </div>
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 800,
+                color: item.color,
+              }}
+            >
+              {item.value}
+            </div>
+          </div>
+        ))}
       </div>
 
-      {/* Broker row */}
       <div
         style={{
           display: "grid",
@@ -234,13 +444,7 @@ export default function RobotTab() {
           { label: "Forex Broker", name: "XTB", dot: "#10b981" },
         ].map((b) => (
           <div key={b.label}>
-            <div
-              style={{
-                fontSize: 12,
-                color: "#6b7280",
-                marginBottom: 6,
-              }}
-            >
+            <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>
               {b.label}
             </div>
             <div
@@ -269,7 +473,6 @@ export default function RobotTab() {
         ))}
       </div>
 
-      {/* Strategy selector */}
       <div style={{ marginBottom: 20 }}>
         <div
           style={{
@@ -287,7 +490,8 @@ export default function RobotTab() {
           {strategies.map((s) => (
             <button
               key={s.id}
-              onClick={() => setSelectedStrategy(s)}
+              type="button"
+              onClick={() => !robotState?.active && setSelectedStrategy(s)}
               style={{
                 background: "#111827",
                 border:
@@ -297,10 +501,11 @@ export default function RobotTab() {
                 borderRadius: 12,
                 padding: 16,
                 textAlign: "left",
-                cursor: "pointer",
+                cursor: robotState?.active ? "not-allowed" : "pointer",
                 display: "flex",
                 alignItems: "flex-start",
                 gap: 14,
+                opacity: robotState?.active ? 0.7 : 1,
               }}
             >
               <span style={{ fontSize: 28, lineHeight: 1 }}>{s.icon}</span>
@@ -315,9 +520,7 @@ export default function RobotTab() {
                 >
                   {s.name}
                 </div>
-                <div
-                  style={{ fontSize: 13, color: "#9ca3af", lineHeight: 1.5 }}
-                >
+                <div style={{ fontSize: 13, color: "#9ca3af", lineHeight: 1.5 }}>
                   {s.desc}
                 </div>
                 <div
@@ -329,9 +532,7 @@ export default function RobotTab() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 11, color: "#6b7280" }}>
-                      Returns
-                    </div>
+                    <div style={{ fontSize: 11, color: "#6b7280" }}>Returns</div>
                     <div
                       style={{
                         fontSize: 14,
@@ -357,7 +558,6 @@ export default function RobotTab() {
         </div>
       </div>
 
-      {/* Robot Takes Profits / Capital */}
       <div
         style={{
           display: "grid",
@@ -368,7 +568,7 @@ export default function RobotTab() {
       >
         {[
           {
-            label: "Robot Takes Profits",
+            label: "Profit Frequency",
             value: selectedStrategy.profitInterval,
           },
           { label: "Capital", value: selectedStrategy.capital },
@@ -394,9 +594,24 @@ export default function RobotTab() {
         ))}
       </div>
 
-      {/* Start/Stop Button */}
+      {error && (
+        <div
+          style={{
+            background: "rgba(239,68,68,0.08)",
+            border: "1px solid rgba(239,68,68,0.25)",
+            borderRadius: 12,
+            padding: 14,
+            color: "#fecaca",
+            marginBottom: 20,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
       <button
-        onClick={() => setIsRunning(!isRunning)}
+        type="button"
+        onClick={() => runRobot(isRunning ? "stop" : "start")}
         style={{
           width: "100%",
           padding: "16px",
@@ -425,33 +640,136 @@ export default function RobotTab() {
         )}
       </button>
 
-      {isRunning && (
+      {(robotState || loadingState) && (
         <div
           style={{
-            marginTop: 12,
-            padding: "12px 16px",
-            background: "rgba(16,185,129,0.08)",
-            border: "1px solid rgba(16,185,129,0.2)",
-            borderRadius: 10,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            color: "#10b981",
-            fontSize: 13,
-            fontWeight: 600,
+            marginTop: 20,
+            display: "grid",
+            gridTemplateColumns: "1fr",
+            gap: 14,
           }}
         >
-          <span
+          <div
             style={{
-              width: 8,
-              height: 8,
-              background: "#10b981",
-              borderRadius: "50%",
-              display: "inline-block",
-              animation: "pulse-green 2s infinite",
+              background: "#111827",
+              border: "1px solid #1f2937",
+              borderRadius: 14,
+              padding: 18,
             }}
-          />
-          Robot is running · {selectedStrategy.name} · {account}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>
+                  {chartLabel}
+                </div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>
+                  {robotState ? formatCurrency(robotState.totalProfit) : "$0.00"}
+                </div>
+              </div>
+              <div
+                style={{
+                  background: "rgba(91,33,182,0.12)",
+                  borderRadius: 999,
+                  padding: "8px 14px",
+                  color: "#a78bfa",
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {robotState?.status?.toUpperCase() || "IDLE"}
+              </div>
+            </div>
+            <canvas
+              ref={chartCanvas}
+              width={900}
+              height={220}
+              style={{ width: "100%", height: 220, borderRadius: 14 }}
+            />
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginTop: 16,
+                gap: 12,
+              }}
+            >
+              <div style={{ color: "#9ca3af", fontSize: 12 }}>
+                Target return {robotState?.targetReturnPercent.toFixed(1)}% · {completedRate} complete
+              </div>
+              <div style={{ color: "#9ca3af", fontSize: 12 }}>
+                {robotState
+                  ? `Ends ${formatDate(robotState.endsAt)}`
+                  : "No active robot"}
+              </div>
+            </div>
+            <div
+              style={{
+                width: "100%",
+                height: 8,
+                background: "#0f172a",
+                borderRadius: 999,
+                marginTop: 12,
+              }}
+            >
+              <div
+                style={{
+                  width: `${robotProgress}%`,
+                  height: "100%",
+                  background: "linear-gradient(90deg, #7c3aed, #10b981)",
+                  borderRadius: 999,
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: 12,
+            }}
+          >
+            {[
+              {
+                label: "Active Market",
+                value: robotState?.pair || "Waiting",
+              },
+              {
+                label: "Trade Type",
+                value: robotState?.side || "Pending",
+              },
+              {
+                label: "Total Profit",
+                value: robotState ? formatCurrency(robotState.totalProfit) : "$0.00",
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                style={{
+                  background: "#111827",
+                  border: "1px solid #1f2937",
+                  borderRadius: 12,
+                  padding: 16,
+                }}
+              >
+                <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>
+                  {item.label}
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#fff" }}>
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

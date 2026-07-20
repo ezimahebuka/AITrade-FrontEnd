@@ -47,6 +47,10 @@ export async function POST(request: Request) {
       amount = 0,
       currency = "USD",
       description = "",
+      pair = "",
+      side = "",
+      profit = 0,
+      status = "completed",
     } = body;
 
     await connectDB();
@@ -55,9 +59,12 @@ export async function POST(request: Request) {
       type,
       amount,
       currency,
+      pair,
+      side,
+      profit,
       description,
       date: new Date(),
-      status: "completed",
+      status,
     });
 
     return NextResponse.json({ transaction: tx }, { status: 201 });
