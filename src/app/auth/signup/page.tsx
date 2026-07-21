@@ -30,6 +30,7 @@ export default function SignupPage() {
     lastName: "",
     email: "",
     password: "",
+    confirmPassword: "",
     referralCode: "",
     agreed: false,
   });
@@ -54,6 +55,12 @@ export default function SignupPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
+
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match.");
+      setLoading(false);
+      return;
+    }
 
     try {
       await signupUser({
@@ -501,6 +508,67 @@ export default function SignupPage() {
                   </span>
                 </div>
               )}
+            </div>
+
+            {/* Confirm Password */}
+            <div style={{ marginBottom: 16 }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#d1d5db",
+                  marginBottom: 6,
+                }}
+              >
+                Confirm Password
+              </label>
+              <div style={{ position: "relative" }}>
+                <Lock
+                  size={15}
+                  style={{
+                    position: "absolute",
+                    left: 12,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "#4b5563",
+                  }}
+                />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={form.confirmPassword}
+                  onChange={(e) => update("confirmPassword", e.target.value)}
+                  placeholder="Re-enter your password"
+                  required
+                  style={{
+                    width: "100%",
+                    padding: "11px 40px 11px 34px",
+                    background: "#0d0a1a",
+                    border: "1px solid #374151",
+                    borderRadius: 8,
+                    color: "#fff",
+                    fontSize: 14,
+                    outline: "none",
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: "absolute",
+                    right: 12,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "#4b5563",
+                    padding: 0,
+                  }}
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
             </div>
 
             {/* Referral Code */}
