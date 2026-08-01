@@ -13,7 +13,7 @@ interface AuthState {
   lastUpdated: Date | null;
 }
 
-const authState: AuthState = {
+let authState: AuthState = {
   user: null,
   loading: true,
   error: "",
@@ -33,25 +33,39 @@ async function reloadUser(): Promise<void> {
   try {
     const currentUser = await fetchCurrentUser();
     console.debug("useAuth reloadUser fetched user", currentUser);
-    authState.initialized = true;
     if (!currentUser) {
-      authState.user = null;
-      authState.error = "";
+      authState = {
+        ...authState,
+        user: null,
+        loading: false,
+        initialized: true,
+        error: "",
+      };
+      notify();
       return;
     }
-    authState.user = {
-      ...currentUser,
-      demoBalance: currentUser.demoBalance ?? 0,
-      liveBalance: currentUser.liveBalance ?? 0,
+
+    authState = {
+      ...authState,
+      user: {
+        ...currentUser,
+        demoBalance: currentUser.demoBalance ?? 0,
+        liveBalance: currentUser.liveBalance ?? 0,
+      },
+      loading: false,
+      initialized: true,
+      lastUpdated: new Date(),
+      error: "",
     };
-    authState.lastUpdated = new Date();
-    authState.error = "";
   } catch (err) {
-    authState.error =
-      err instanceof Error ? err.message : "Unable to load user.";
-    authState.user = null;
+    authState = {
+      ...authState,
+      user: null,
+      loading: false,
+      initialized: true,
+      error: err instanceof Error ? err.message : "Unable to load user.",
+    };
   } finally {
-    authState.loading = false;
     notify();
   }
 }
