@@ -4,10 +4,10 @@ import { useState } from "react";
 import {
   MessageSquare,
   HelpCircle,
-  Send,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import ChatView from "./ChatView";
 
 const faqs = [
   {
@@ -32,38 +32,8 @@ const faqs = [
   },
 ];
 
-const messages = [
-  {
-    from: "support",
-    text: "Hi! Welcome to BitEx AI support. How can we help you today?",
-    time: "Just now",
-  },
-];
-
 export default function SupportTab() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState(messages);
-  const [input, setInput] = useState("");
-
-  const sendMessage = () => {
-    if (!input.trim()) return;
-    setChatMessages((prev) => [
-      ...prev,
-      { from: "user", text: input, time: "Just now" },
-    ]);
-    setInput("");
-    setTimeout(() => {
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          from: "support",
-          text: "Thanks for your message. An agent will be with you shortly.",
-          time: "Just now",
-        },
-      ]);
-    }, 1000);
-  };
 
   return (
     <div style={{ padding: "20px 16px 80px" }}>
@@ -84,7 +54,6 @@ export default function SupportTab() {
         }}
       >
         <button
-          onClick={() => setChatOpen(!chatOpen)}
           style={{
             background: "#111827",
             border: "1px solid #1f2937",
@@ -128,115 +97,7 @@ export default function SupportTab() {
         </button>
       </div>
 
-      {/* Live Chat */}
-      {chatOpen && (
-        <div
-          style={{
-            background: "#111827",
-            border: "1px solid #1f2937",
-            borderRadius: 14,
-            marginBottom: 24,
-            overflow: "hidden",
-          }}
-        >
-          <div
-            style={{
-              padding: "14px 16px",
-              borderBottom: "1px solid #1f2937",
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-            }}
-          >
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                background: "#10b981",
-                borderRadius: "50%",
-              }}
-            />
-            <span style={{ fontSize: 14, fontWeight: 600 }}>Support Agent</span>
-          </div>
-          <div
-            style={{
-              padding: 16,
-              minHeight: 160,
-              maxHeight: 240,
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            {chatMessages.map((msg, i) => (
-              <div
-                key={i}
-                style={{
-                  display: "flex",
-                  justifyContent:
-                    msg.from === "user" ? "flex-end" : "flex-start",
-                }}
-              >
-                <div
-                  style={{
-                    maxWidth: "75%",
-                    background: msg.from === "user" ? "#5b21b6" : "#1f2937",
-                    borderRadius:
-                      msg.from === "user"
-                        ? "12px 12px 4px 12px"
-                        : "12px 12px 12px 4px",
-                    padding: "10px 14px",
-                    fontSize: 13,
-                    lineHeight: 1.5,
-                    color: "#fff",
-                  }}
-                >
-                  {msg.text}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div
-            style={{
-              padding: "10px 12px",
-              borderTop: "1px solid #1f2937",
-              display: "flex",
-              gap: 8,
-            }}
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-              placeholder="Type a message..."
-              style={{
-                flex: 1,
-                padding: "10px 14px",
-                background: "#0d0a1a",
-                border: "1px solid #374151",
-                borderRadius: 8,
-                color: "#fff",
-                fontSize: 14,
-                outline: "none",
-              }}
-            />
-            <button
-              onClick={sendMessage}
-              style={{
-                padding: "10px 14px",
-                background: "#5b21b6",
-                border: "none",
-                borderRadius: 8,
-                cursor: "pointer",
-                color: "#fff",
-              }}
-            >
-              <Send size={16} />
-            </button>
-          </div>
-        </div>
-      )}
+      <ChatView />
 
       {/* FAQ */}
       <h3

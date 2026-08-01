@@ -114,66 +114,76 @@ export default function TransactionsPage() {
           <div style={{ color: "#6b7280" }}>No transactions found.</div>
         )}
 
-        {transactions.map((t) => (
-          <div
-            key={t._id || t.id}
-            style={{
-              background: "linear-gradient(180deg,#0e0b14,#0c0a11)",
-              padding: 16,
-              borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.03)",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
-            }}
-          >
+        {transactions.map((t) => {
+          const isPositive =
+            t.type === "deposit" ||
+            (typeof t.profit === "number" && t.profit > 0);
+          const amountLabel =
+            typeof t.profit === "number" && t.type === "robot-profit"
+              ? `${t.profit >= 0 ? "+" : ""}${formatAmount(t.profit, t.currency)}`
+              : formatAmount(t.amount, t.currency);
+
+          return (
             <div
+              key={t._id || t.id}
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
+                background: "linear-gradient(180deg,#0e0b14,#0c0a11)",
+                padding: 16,
+                borderRadius: 10,
+                border: "1px solid rgba(255,255,255,0.03)",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
               }}
             >
               <div
                 style={{
-                  fontWeight: 700,
-                  textTransform: "capitalize",
                   display: "flex",
-                  gap: 10,
+                  justifyContent: "space-between",
                   alignItems: "center",
                 }}
               >
-                <div style={{ textTransform: "capitalize" }}>{t.type}</div>
                 <div
                   style={{
-                    fontSize: 12,
-                    color: t.status === "completed" ? "#10b981" : "#f59e0b",
-                    padding: "4px 8px",
-                    borderRadius: 6,
-                    background: "rgba(255,255,255,0.02)",
                     fontWeight: 700,
+                    textTransform: "capitalize",
+                    display: "flex",
+                    gap: 10,
+                    alignItems: "center",
                   }}
                 >
-                  {t.status}
+                  <div style={{ textTransform: "capitalize" }}>{t.type}</div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: t.status === "completed" ? "#10b981" : "#f59e0b",
+                      padding: "4px 8px",
+                      borderRadius: 6,
+                      background: "rgba(255,255,255,0.02)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t.status}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    fontWeight: 800,
+                    color: isPositive ? "#10b981" : "#ef4444",
+                  }}
+                >
+                  {amountLabel}
                 </div>
               </div>
-              <div
-                style={{
-                  fontWeight: 800,
-                  color: t.type === "deposit" ? "#10b981" : "#ef4444",
-                }}
-              >
-                {formatAmount(t.amount, t.currency)}
+              {t.description && (
+                <div style={{ fontSize: 13, color: "#9ca3af", marginTop: 6 }}>
+                  {t.description}
+                </div>
+              )}
+              <div style={{ fontSize: 12, color: "#4b5563", marginTop: 8 }}>
+                {formatDate(t.date)}
               </div>
             </div>
-            {t.description && (
-              <div style={{ fontSize: 13, color: "#9ca3af", marginTop: 6 }}>
-                {t.description}
-              </div>
-            )}
-            <div style={{ fontSize: 12, color: "#4b5563", marginTop: 8 }}>
-              {formatDate(t.date)}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -1,13 +1,23 @@
 "use client";
 
-import { CreditCard } from "lucide-react";
+import { CreditCard, RefreshCw } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
-interface TopBarProps {
-  demoBalance: number;
-  liveBalance: number;
-}
+export default function TopBar() {
+  const { user, loading, lastUpdated } = useAuth();
 
-export default function TopBar({ demoBalance, liveBalance }: TopBarProps) {
+  const demoText = loading
+    ? "Loading..."
+    : `$${Number(user?.demoBalance ?? 0).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+      })}`;
+
+  const liveText = loading
+    ? "Loading..."
+    : `$${Number(user?.liveBalance ?? 0).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+      })}`;
+
   return (
     <div
       style={{
@@ -37,9 +47,7 @@ export default function TopBar({ demoBalance, liveBalance }: TopBarProps) {
         <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 2 }}>
           Demo account
         </div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>
-          ${demoBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-        </div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{demoText}</div>
       </button>
 
       <button
@@ -57,30 +65,59 @@ export default function TopBar({ demoBalance, liveBalance }: TopBarProps) {
         <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 2 }}>
           Live account
         </div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>
-          ${liveBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-        </div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{liveText}</div>
       </button>
 
-      <button
+      <div
         style={{
-          padding: "10px 18px",
-          background: "#5b21b6",
-          border: "none",
-          borderRadius: 10,
-          color: "#fff",
-          fontWeight: 700,
-          fontSize: 14,
-          cursor: "pointer",
           display: "flex",
-          alignItems: "center",
+          flexDirection: "column",
+          alignItems: "flex-end",
           gap: 6,
-          flexShrink: 0,
         }}
       >
-        <CreditCard size={15} />
-        Deposit
-      </button>
+        <button
+          style={{
+            padding: "10px 18px",
+            background: "#5b21b6",
+            border: "none",
+            borderRadius: 10,
+            color: "#fff",
+            fontWeight: 700,
+            fontSize: 14,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexShrink: 0,
+          }}
+        >
+          <CreditCard size={15} />
+          Deposit
+        </button>
+        <div
+          style={{
+            fontSize: 11,
+            color: "#6b7280",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <RefreshCw
+            size={14}
+            style={{
+              opacity: 0.6,
+              transition: "transform 0.2s",
+            }}
+          />
+          <span>
+            {lastUpdated
+              ? `Updated ${lastUpdated.toLocaleTimeString()}`
+              : "Updating..."}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

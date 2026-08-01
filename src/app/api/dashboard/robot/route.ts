@@ -3,6 +3,8 @@ import connectDB from "@/lib/db";
 import getUserFromRequest from "@/lib/auth";
 import RobotState from "@/models/RobotState";
 import Transaction from "@/models/Transaction";
+import User from "@/models/User";
+import { broadcastEvent } from "@/lib/sse";
 
 const STRATEGIES = {
   scalping: { minReturn: 8, maxReturn: 14, minAmount: 100 },
@@ -43,34 +45,68 @@ function createProfitEventAmount(amount: number, strategyId: string) {
   return parseFloat((averageProfit * randomBetween(0.8, 1.2)).toFixed(2));
 }
 
-async function syncRobotState(robotState: any) {
+interface RobotStateDoc {
+  active: boolean;
+  accountType: string;
+  nextTickAt?: string | Date | null;
+  startedAt: string | Date;
+  lastTickAt?: string | Date | null;
+  profitIntervalMinutes: number;
+  endsAt: string | Date;
+  amount: number;
+  strategy: string;
+  userId: string;
+  pair: string;
+  side: string;
+  totalProfit: number;
+  status: string;
+  save: () => Promise<void>;
+}
+
+async function syncRobotState(robotState: RobotStateDoc) {
   const now = new Date();
   if (!robotState.active) {
     return robotState;
+  }
+
+  const userDoc = await User.findById(robotState.userId);
+  if (!userDoc) {
+    return robotState;
+  }
+
+  const balanceKey =
+    robotState.accountType === "LIVE" ? "liveBalance" : "demoBalance";
+  if (typeof userDoc[balanceKey] !== "number") {
+    userDoc[balanceKey] = 0;
   }
 
   let nextTickAt = robotState.nextTickAt
     ? new Date(robotState.nextTickAt)
     : new Date(robotState.startedAt);
 
-  if (nextTickAt.getTime() <= robotState.lastTickAt?.getTime()) {
+  const lastTickAt = robotState.lastTickAt
+    ? new Date(robotState.lastTickAt)
+    : null;
+
+  if (lastTickAt && nextTickAt.getTime() <= lastTickAt.getTime()) {
     nextTickAt = new Date(
-      robotState.lastTickAt.getTime() +
-        robotState.profitIntervalMinutes * 60 * 1000,
+      lastTickAt.getTime() + robotState.profitIntervalMinutes * 60 * 1000,
     );
   }
 
-  let createdProfit = 0;
   const events = [];
+
+  const endsAt = new Date(robotState.endsAt);
 
   while (
     nextTickAt.getTime() <= now.getTime() &&
-    nextTickAt.getTime() <= robotState.endsAt.getTime()
+    nextTickAt.getTime() <= endsAt.getTime()
   ) {
     const profit = createProfitEventAmount(
       robotState.amount,
       robotState.strategy,
     );
+    // create a pending profit event (visible in UI) but do not credit user balance yet
     const tx = await Transaction.create({
       userId: robotState.userId,
       type: "robot-profit",
@@ -81,11 +117,11 @@ async function syncRobotState(robotState: any) {
       profit,
       description: `Robot profit for ${robotState.pair}`,
       date: nextTickAt,
-      status: "completed",
+      status: "pending",
     });
 
+    // accumulate profit in robot state but do not update user balance until settlement
     robotState.totalProfit += profit;
-    createdProfit += profit;
     robotState.lastTickAt = nextTickAt;
     nextTickAt = new Date(
       robotState.lastTickAt.getTime() +
@@ -94,16 +130,46 @@ async function syncRobotState(robotState: any) {
     events.push(tx);
   }
 
-  if (nextTickAt.getTime() > robotState.endsAt.getTime()) {
+  if (nextTickAt.getTime() > endsAt.getTime()) {
+    // settlement: mark robot completed, credit principal + accumulated profit
     robotState.active = false;
     robotState.status = "completed";
     robotState.nextTickAt = null;
+
+    const totalProfit = Number(robotState.totalProfit ?? 0);
+    userDoc[balanceKey] =
+      Number(userDoc[balanceKey] ?? 0) + robotState.amount + totalProfit;
+
+    // mark any pending robot-profit transactions for this robot period as completed
+    await Transaction.updateMany(
+      {
+        userId: robotState.userId,
+        type: "robot-profit",
+        status: "pending",
+        date: { $gte: robotState.startedAt, $lte: robotState.endsAt },
+      },
+      { $set: { status: "completed" } },
+    );
   } else {
     robotState.nextTickAt = nextTickAt;
     robotState.status = "running";
   }
 
-  await robotState.save();
+  await Promise.all([robotState.save(), userDoc.save()]);
+  try {
+    broadcastEvent("user-update", {
+      userId: String(userDoc._id),
+      demoBalance: userDoc.demoBalance,
+      liveBalance: userDoc.liveBalance,
+      robotState: {
+        active: robotState.active,
+        status: robotState.status,
+        totalProfit: robotState.totalProfit,
+      },
+    });
+  } catch (e) {
+    // ignore
+  }
   return robotState;
 }
 
@@ -180,9 +246,48 @@ export async function POST(request: Request) {
         );
       }
 
+      const userDoc = await User.findById(user._id);
+      if (!userDoc) {
+        return NextResponse.json({ error: "User not found." }, { status: 404 });
+      }
+
+      const balanceAvailable =
+        accountType === "LIVE"
+          ? Number(userDoc.liveBalance ?? 0)
+          : Number(userDoc.demoBalance ?? 0);
+
+      if (balanceAvailable < amount) {
+        return NextResponse.json(
+          {
+            error: `Insufficient ${accountType.toLowerCase()} balance.`,
+          },
+          { status: 400 },
+        );
+      }
+
+      if (accountType === "LIVE") {
+        userDoc.liveBalance = balanceAvailable - amount;
+      } else {
+        userDoc.demoBalance = balanceAvailable - amount;
+      }
+
       const pair = pickRandomPair();
       const side = pickRandomSide();
       const now = new Date();
+      await userDoc.save();
+      await Transaction.create({
+        userId: user._id,
+        type: "robot-reserve",
+        amount: -amount,
+        currency: "USD",
+        pair,
+        side,
+        profit: 0,
+        description: `Reserved ${accountType} trade amount for robot`,
+        date: now,
+        status: "completed",
+      });
+
       const nextTickAt = new Date(now.getTime() + 5 * 60 * 1000);
       const targetReturnPercent = randomBetween(
         strategy.minReturn,
@@ -205,6 +310,20 @@ export async function POST(request: Request) {
       robotState.status = "running";
 
       await robotState.save();
+      try {
+        broadcastEvent("user-update", {
+          userId: String(user._id),
+          demoBalance: userDoc.demoBalance,
+          liveBalance: userDoc.liveBalance,
+          robotState: {
+            active: robotState.active,
+            status: robotState.status,
+            amount: robotState.amount,
+          },
+        });
+      } catch (e) {
+        /* ignore */
+      }
       return NextResponse.json({ robotState });
     }
 
@@ -216,10 +335,42 @@ export async function POST(request: Request) {
         );
       }
 
+      const userDoc = await User.findById(user._id);
+      if (userDoc) {
+        const balanceKey =
+          robotState.accountType === "LIVE" ? "liveBalance" : "demoBalance";
+        // return the reserved principal when user stops the robot
+        userDoc[balanceKey] =
+          Number(userDoc[balanceKey] ?? 0) + robotState.amount;
+        await userDoc.save();
+
+        // cancel any pending profit events for this run (they won't be credited)
+        await Transaction.updateMany(
+          {
+            userId: user._id,
+            type: "robot-profit",
+            status: "pending",
+            date: { $gte: robotState.startedAt, $lte: robotState.endsAt },
+          },
+          { $set: { status: "cancelled" } },
+        );
+      }
+
       robotState.active = false;
       robotState.status = "stopped";
       robotState.nextTickAt = null;
       await robotState.save();
+      try {
+        // broadcast balance return/cancelled profits
+        broadcastEvent("user-update", {
+          userId: String(user._id),
+          demoBalance: userDoc?.demoBalance,
+          liveBalance: userDoc?.liveBalance,
+          robotState: { active: robotState.active, status: robotState.status },
+        });
+      } catch (e) {
+        /* ignore */
+      }
       return NextResponse.json({ robotState });
     }
 

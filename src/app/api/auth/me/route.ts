@@ -56,6 +56,8 @@ export async function GET(request: Request) {
         identityVerifiedAt: user.identityVerifiedAt
           ? user.identityVerifiedAt.toISOString()
           : null,
+        demoBalance: user.demoBalance ?? 0,
+        liveBalance: user.liveBalance ?? 0,
       },
     });
   } catch (error) {

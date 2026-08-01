@@ -206,77 +206,101 @@ export default function DealsTab() {
             </span>
           </div>
 
-          {deals.map((deal) => (
-            <div
-              key={deal._id}
-              style={{
-                background: "#111827",
-                border: "1px solid #1f2937",
-                borderRadius: 12,
-                padding: 16,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    background:
-                      deal.type.toLowerCase() === "deposit"
+          {deals.map((deal) => {
+            const typeKey = deal.type.toLowerCase();
+            const isPositive =
+              typeKey === "deposit" ||
+              typeKey === "robot-profit" ||
+              (typeof deal.profit === "number" && deal.profit > 0);
+            const badgeLabel =
+              typeKey === "robot-reserve"
+                ? "Reserved"
+                : typeKey === "robot-profit"
+                  ? "Robot Profit"
+                  : deal.type;
+            const iconLabel =
+              typeKey === "robot-reserve"
+                ? "RESERVE"
+                : typeKey === "robot-profit"
+                  ? "PROFIT"
+                  : deal.type.toUpperCase();
+            const profitVal = typeof deal.profit === "number" ? deal.profit : 0;
+            const amountLabel =
+              typeKey === "robot-profit"
+                ? `${profitVal >= 0 ? "+" : ""}${formatAmount(
+                    profitVal,
+                    deal.currency,
+                  )}`
+                : formatAmount(deal.amount, deal.currency);
+
+            return (
+              <div
+                key={deal._id}
+                style={{
+                  background: "#111827",
+                  border: "1px solid #1f2937",
+                  borderRadius: 12,
+                  padding: 16,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      background: isPositive
                         ? "rgba(16,185,129,0.15)"
                         : "rgba(239,68,68,0.15)",
-                    borderRadius: 10,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color:
-                      deal.type.toLowerCase() === "deposit"
-                        ? "#10b981"
-                        : "#ef4444",
-                  }}
-                >
-                  {deal.type.toUpperCase()}
-                </div>
-                <div>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>
-                    {deal.pair || deal.description || deal.currency}
+                      borderRadius: 10,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      color: isPositive ? "#10b981" : "#ef4444",
+                      textAlign: "center",
+                      lineHeight: 1.2,
+                      padding: "0 4px",
+                    }}
+                  >
+                    {iconLabel}
                   </div>
-                  <div style={{ fontSize: 12, color: "#6b7280" }}>
-                    {deal.side ? `${deal.side.toUpperCase()} · ` : ""}
-                    {formatAmount(deal.amount, deal.currency)} ·{" "}
-                    {formatTime(deal.date)}
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>
+                      {deal.pair || deal.description || deal.currency}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#6b7280" }}>
+                      {deal.side ? `${deal.side.toUpperCase()} · ` : ""}
+                      {amountLabel} · {formatTime(deal.date)}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: isPositive ? "#10b981" : "#ef4444",
+                    }}
+                  >
+                    {amountLabel}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "#6b7280",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {badgeLabel}
                   </div>
                 </div>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <div
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 700,
-                    color: (deal.profit ?? 0) >= 0 ? "#10b981" : "#ef4444",
-                  }}
-                >
-                  {deal.profit != null
-                    ? `${deal.profit >= 0 ? "+" : ""}${formatAmount(deal.profit, deal.currency)}`
-                    : formatAmount(deal.amount, deal.currency)}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: "#6b7280",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {deal.status}
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

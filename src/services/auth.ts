@@ -10,6 +10,8 @@ export interface AuthUser {
   status: string;
   identityVerified?: boolean;
   identityVerifiedAt?: string | null;
+  demoBalance?: number | null;
+  liveBalance?: number | null;
 }
 
 export interface AuthResponse {
@@ -55,7 +57,7 @@ export async function fetchCurrentUser() {
   try {
     const response = await apiGet<{ user: AuthUser }>("/api/auth/me");
     return response.user;
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -63,7 +65,7 @@ export async function fetchCurrentUser() {
 export async function signOut() {
   try {
     await apiPost("/api/auth/logout", {});
-  } catch (e) {
+  } catch {
     // ignore errors
   }
   clearAuthToken();

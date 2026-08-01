@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Play, Square, Info, Zap } from "lucide-react";
+import { Play, Square, Info } from "lucide-react";
+import type { AuthUser } from "@/services/auth";
 
 const strategies = [
   {
@@ -70,7 +71,12 @@ const formatDate = (dateString: string) => {
   });
 };
 
-export default function RobotTab() {
+interface RobotTabProps {
+  user: AuthUser | null;
+  reloadUser: () => Promise<void>;
+}
+
+export default function RobotTab({ user, reloadUser }: RobotTabProps) {
   const [account, setAccount] = useState<"DEMO" | "LIVE">("DEMO");
   const [tradeAmount, setTradeAmount] = useState("");
   const [selectedStrategy, setSelectedStrategy] = useState(strategies[0]);
@@ -93,25 +99,80 @@ export default function RobotTab() {
     async function fetchRobot() {
       setLoadingState(true);
       try {
-        const res = await fetch("/api/dashboard/robot");
+        const res = await fetch("/api/dashboard/robot", {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+        });
         if (!res.ok) throw new Error("Failed to load robot status.");
         const data = await res.json();
         if (data.robotState) {
           setRobotState(data.robotState);
           setIsRunning(data.robotState.active);
-          if (data.robotState.amount) setTradeAmount(data.robotState.amount.toString());
-          const strategy = strategies.find((s) => s.id === data.robotState.strategy);
+          if (data.robotState.amount)
+            setTradeAmount(data.robotState.amount.toString());
+          const strategy = strategies.find(
+            (s) => s.id === data.robotState.strategy,
+          );
           if (strategy) setSelectedStrategy(strategy);
           setAccount(data.robotState.accountType === "LIVE" ? "LIVE" : "DEMO");
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to load robot status.");
+        setError(
+          err instanceof Error ? err.message : "Unable to load robot status.",
+        );
       } finally {
         setLoadingState(false);
       }
     }
     fetchRobot();
   }, []);
+
+  // Poll robot status while active so balances update automatically when settlement occurs
+  const prevActiveRef = useRef<boolean>(false);
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+    async function poll() {
+      try {
+        const res = await fetch("/api/dashboard/robot", {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.robotState) {
+          const wasActive = prevActiveRef.current;
+          setRobotState(data.robotState);
+          setIsRunning(data.robotState.active);
+          if (data.robotState.amount)
+            setTradeAmount(data.robotState.amount.toString());
+          const strategy = strategies.find(
+            (s) => s.id === data.robotState.strategy,
+          );
+          if (strategy) setSelectedStrategy(strategy);
+          setAccount(data.robotState.accountType === "LIVE" ? "LIVE" : "DEMO");
+
+          // If it was active and now completed, refresh user balances
+          if (wasActive && !data.robotState.active) {
+            await reloadUser();
+          }
+          prevActiveRef.current = data.robotState.active;
+        }
+      } catch (e) {
+        // ignore polling errors
+      }
+    }
+
+    if (robotState?.active) {
+      // start polling every 5 seconds
+      timer = setInterval(poll, 5000);
+    }
+
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [robotState?.active, reloadUser]);
 
   useEffect(() => {
     const canvas = chartCanvas.current;
@@ -125,7 +186,10 @@ export default function RobotTab() {
     if (chartHistory.current.length === 0) {
       let current = h / 2;
       for (let i = 0; i < 80; i += 1) {
-        current = Math.max(18, Math.min(h - 18, current + (Math.random() - 0.5) * 10));
+        current = Math.max(
+          18,
+          Math.min(h - 18, current + (Math.random() - 0.5) * 10),
+        );
         chartHistory.current.push(current);
       }
     }
@@ -158,7 +222,10 @@ export default function RobotTab() {
       ctx.stroke();
 
       const last = points[points.length - 1];
-      const next = Math.max(18, Math.min(h - 18, last + (Math.random() - 0.5) * 6));
+      const next = Math.max(
+        18,
+        Math.min(h - 18, last + (Math.random() - 0.5) * 6),
+      );
       points.push(next);
       if (points.length > 80) points.shift();
       frame = requestAnimationFrame(draw);
@@ -176,14 +243,35 @@ export default function RobotTab() {
         return;
       }
       if (parseFloat(tradeAmount) < selectedStrategy.min) {
-        setError(`The selected strategy requires at least $${selectedStrategy.min}.`);
+        setError(
+          `The selected strategy requires at least $${selectedStrategy.min}.`,
+        );
         return;
       }
     }
 
     try {
+      if (action === "start") {
+        if (!user) {
+          setError("Unable to verify account.");
+          return;
+        }
+
+        const amount = Number(tradeAmount);
+        const balanceAvailable =
+          account === "LIVE"
+            ? Number(user.liveBalance ?? 0)
+            : Number(user.demoBalance ?? 0);
+
+        if (balanceAvailable < amount) {
+          setError(`Insufficient ${account.toLowerCase()} balance.`);
+          return;
+        }
+      }
+
       const res = await fetch("/api/dashboard/robot", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
@@ -193,14 +281,21 @@ export default function RobotTab() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Unable to update robot state.");
+      if (!res.ok)
+        throw new Error(data.error || "Unable to update robot state.");
       setRobotState(data.robotState);
       setIsRunning(data.robotState.active);
       if (action === "start") {
         setTradeAmount(data.robotState.amount.toString());
+        await reloadUser();
+      }
+      if (action === "stop") {
+        await reloadUser();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update robot state.");
+      setError(
+        err instanceof Error ? err.message : "Unable to update robot state.",
+      );
     }
   };
 
@@ -355,9 +450,7 @@ export default function RobotTab() {
                   padding: "13px 0",
                   background: account === acc ? "transparent" : "#111827",
                   border:
-                    account === acc
-                      ? "2px solid #5b21b6"
-                      : "1px solid #374151",
+                    account === acc ? "2px solid #5b21b6" : "1px solid #374151",
                   borderRadius: 10,
                   color: account === acc ? "#fff" : "#9ca3af",
                   fontWeight: 700,
@@ -520,7 +613,9 @@ export default function RobotTab() {
                 >
                   {s.name}
                 </div>
-                <div style={{ fontSize: 13, color: "#9ca3af", lineHeight: 1.5 }}>
+                <div
+                  style={{ fontSize: 13, color: "#9ca3af", lineHeight: 1.5 }}
+                >
                   {s.desc}
                 </div>
                 <div
@@ -532,7 +627,9 @@ export default function RobotTab() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 11, color: "#6b7280" }}>Returns</div>
+                    <div style={{ fontSize: 11, color: "#6b7280" }}>
+                      Returns
+                    </div>
                     <div
                       style={{
                         fontSize: 14,
@@ -667,11 +764,15 @@ export default function RobotTab() {
               }}
             >
               <div>
-                <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>
+                <div
+                  style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}
+                >
                   {chartLabel}
                 </div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>
-                  {robotState ? formatCurrency(robotState.totalProfit) : "$0.00"}
+                  {robotState
+                    ? formatCurrency(robotState.totalProfit)
+                    : "$0.00"}
                 </div>
               </div>
               <div
@@ -703,7 +804,8 @@ export default function RobotTab() {
               }}
             >
               <div style={{ color: "#9ca3af", fontSize: 12 }}>
-                Target return {robotState?.targetReturnPercent.toFixed(1)}% · {completedRate} complete
+                Target return {robotState?.targetReturnPercent.toFixed(1)}% ·{" "}
+                {completedRate} complete
               </div>
               <div style={{ color: "#9ca3af", fontSize: 12 }}>
                 {robotState
@@ -749,7 +851,9 @@ export default function RobotTab() {
               },
               {
                 label: "Total Profit",
-                value: robotState ? formatCurrency(robotState.totalProfit) : "$0.00",
+                value: robotState
+                  ? formatCurrency(robotState.totalProfit)
+                  : "$0.00",
               },
             ].map((item) => (
               <div
@@ -761,7 +865,9 @@ export default function RobotTab() {
                   padding: 16,
                 }}
               >
-                <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>
+                <div
+                  style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}
+                >
                   {item.label}
                 </div>
                 <div style={{ fontSize: 16, fontWeight: 700, color: "#fff" }}>

@@ -52,6 +52,9 @@ export default function DashboardPage() {
   const { prices } = useLivePrices(15000);
   const { user, logout, reloadUser } = useAuth();
 
+  const demoBalance = Number(user?.demoBalance ?? 0);
+  const liveBalance = Number(user?.liveBalance ?? 0);
+
   const renderTab = () => {
     switch (activeTab) {
       case "chart":
@@ -63,7 +66,7 @@ export default function DashboardPage() {
       case "security":
         return <SupportTab />; // reuse SupportTab for security if needed
       case "robot":
-        return <RobotTab />;
+        return <RobotTab user={user} reloadUser={reloadUser} />;
       case "support":
         return <SupportTab />;
       case "account":
@@ -146,56 +149,7 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {/* Account balances */}
-          <div style={{ padding: "16px", borderBottom: "1px solid #1f2937" }}>
-            <div
-              style={{
-                background: "#111827",
-                border: "1px solid #374151",
-                borderRadius: 10,
-                padding: "12px 14px",
-                marginBottom: 8,
-              }}
-            >
-              <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 3 }}>
-                Demo Account
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 800 }}>$10,000.00</div>
-            </div>
-            <div
-              style={{
-                background: "#111827",
-                border: "1px solid #374151",
-                borderRadius: 10,
-                padding: "12px 14px",
-                marginBottom: 10,
-              }}
-            >
-              <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 3 }}>
-                Live Account
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 800 }}>$0.00</div>
-            </div>
-            <button
-              style={{
-                width: "100%",
-                padding: "10px",
-                background: "#5b21b6",
-                border: "none",
-                borderRadius: 8,
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <CreditCard size={14} /> Deposit
-            </button>
-          </div>
+          {/* Account balances moved to TopBar for single source of truth */}
 
           {/* Nav */}
           <nav style={{ padding: "12px 10px", flex: 1 }}>
@@ -473,73 +427,7 @@ export default function DashboardPage() {
 
       {/* ─── MOBILE LAYOUT (<1024px) ─── */}
       <div className="dash-mobile">
-        {/* Mobile top bar */}
-        <div
-          style={{
-            background: "#0a0a0f",
-            borderBottom: "1px solid #1f2937",
-            padding: "10px 14px",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            position: "sticky",
-            top: 0,
-            zIndex: 40,
-          }}
-        >
-          <button
-            style={{
-              flex: 1,
-              padding: "9px 12px",
-              background: "#111827",
-              border: "1px solid #374151",
-              borderRadius: 9,
-              color: "#fff",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ fontSize: 10, color: "#6b7280", marginBottom: 1 }}>
-              Demo account
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>$10,000.00</div>
-          </button>
-          <button
-            style={{
-              flex: 1,
-              padding: "9px 12px",
-              background: "#111827",
-              border: "1px solid #374151",
-              borderRadius: 9,
-              color: "#fff",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ fontSize: 10, color: "#6b7280", marginBottom: 1 }}>
-              Live account
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>$0.00</div>
-          </button>
-          <button
-            style={{
-              padding: "9px 16px",
-              background: "#5b21b6",
-              border: "none",
-              borderRadius: 9,
-              color: "#fff",
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 5,
-              flexShrink: 0,
-            }}
-          >
-            <CreditCard size={13} /> Deposit
-          </button>
-        </div>
+        {/* Mobile top bar removed — use TopBar for balances to avoid duplicates */}
 
         {/* Mobile content */}
         <main style={{ paddingBottom: 70 }}>{renderTab()}</main>
