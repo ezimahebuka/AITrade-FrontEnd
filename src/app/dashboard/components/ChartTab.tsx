@@ -4,6 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { TrendingUp, TrendingDown, Zap, RefreshCw } from "lucide-react";
 import { useLivePrices, PriceData } from "@/hooks/useLivePrices";
 
+interface ChartTabProps {
+  onStartTrade?: () => void;
+}
+
 // Sparkline using last N price snapshots
 function Sparkline({
   history,
@@ -142,7 +146,7 @@ function LiveChart({
   );
 }
 
-export default function ChartTab() {
+export default function ChartTab({ onStartTrade }: ChartTabProps) {
   const { prices, loading } = useLivePrices(15000);
   const [selected, setSelected] = useState<PriceData | null>(null);
   const [history, setHistory] = useState<Record<string, number[]>>({});
@@ -397,6 +401,7 @@ export default function ChartTab() {
               Start a trade and watch it on the live chart.
             </div>
             <button
+              onClick={onStartTrade}
               style={{
                 width: "100%",
                 padding: "12px",
@@ -406,8 +411,9 @@ export default function ChartTab() {
                 color: "#fff",
                 fontWeight: 700,
                 fontSize: 14,
-                cursor: "pointer",
+                cursor: onStartTrade ? "pointer" : "not-allowed",
               }}
+              disabled={!onStartTrade}
             >
               Start Trade
             </button>

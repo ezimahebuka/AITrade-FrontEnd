@@ -82,6 +82,7 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
   const [selectedStrategy, setSelectedStrategy] = useState(strategies[0]);
   const [robotState, setRobotState] = useState<RobotState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [popupMessage, setPopupMessage] = useState<string | null>(null);
   const [loadingState, setLoadingState] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
@@ -264,7 +265,10 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
             : Number(user.demoBalance ?? 0);
 
         if (balanceAvailable < amount) {
-          setError(`Insufficient ${account.toLowerCase()} balance.`);
+          const accountLabel = account === "LIVE" ? "live" : "demo";
+          setPopupMessage(
+            `Insufficient ${accountLabel} balance. Please deposit funds or switch to demo account to start trading.`,
+          );
           return;
         }
       }
@@ -566,7 +570,7 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
         ))}
       </div>
 
-      <div style={{ marginBottom: 20 }}>
+      {/* <div style={{ marginBottom: 20 }}>
         <div
           style={{
             fontSize: 13,
@@ -653,7 +657,7 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
             </button>
           ))}
         </div>
-      </div>
+      </div> */}
 
       <div
         style={{
@@ -736,6 +740,84 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
           </>
         )}
       </button>
+
+      {popupMessage && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "rgba(0,0,0,0.55)",
+            padding: 24,
+          }}
+          onClick={() => setPopupMessage(null)}
+        >
+          <div
+            style={{
+              maxWidth: 420,
+              width: "100%",
+              background: "#111827",
+              border: "1px solid #374151",
+              borderRadius: 18,
+              padding: 24,
+              color: "#fff",
+              boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 18,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>
+                  Insufficient Balance
+                </div>
+                <div style={{ color: "#9ca3af", fontSize: 13, marginTop: 4 }}>
+                  Please add funds to continue.
+                </div>
+              </div>
+              <button
+                onClick={() => setPopupMessage(null)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#9ca3af",
+                  cursor: "pointer",
+                  fontSize: 18,
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ fontSize: 14, lineHeight: 1.6, marginBottom: 22 }}>
+              {popupMessage}
+            </div>
+            <button
+              onClick={() => setPopupMessage(null)}
+              style={{
+                width: "100%",
+                padding: "12px 16px",
+                background: "#5b21b6",
+                border: "none",
+                borderRadius: 12,
+                color: "#fff",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Okay
+            </button>
+          </div>
+        </div>
+      )}
 
       {(robotState || loadingState) && (
         <div

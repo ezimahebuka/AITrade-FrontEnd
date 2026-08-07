@@ -58,7 +58,7 @@ export default function DashboardPage() {
   const renderTab = () => {
     switch (activeTab) {
       case "chart":
-        return <ChartTab />;
+        return <ChartTab onStartTrade={() => setActiveTab("robot")} />;
       case "deals":
         return <DealsTab />;
       case "transactions":
