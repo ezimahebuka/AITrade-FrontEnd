@@ -522,7 +522,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── STRATEGIES ── */}
-      <section style={{ padding: "70px 0" }}>
+      {/* <section style={{ padding: "70px 0" }}>
         <div className="lp-container">
           <div style={{ textAlign: "center", marginBottom: 44 }}>
             <h2
@@ -657,7 +657,7 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-      </section>
+      </section> */}
 
       {/* ── FEATURES ── */}
       <section
