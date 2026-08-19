@@ -266,7 +266,8 @@ export default function AccountTab({
         <div
           style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}
         >
-          <button
+          <Link
+            href="/withdraw"
             style={{
               padding: "12px",
               background: "#5b21b6",
@@ -283,8 +284,9 @@ export default function AccountTab({
             }}
           >
             <Upload size={15} /> Withdraw
-          </button>
-          <button
+          </Link>
+          <Link
+            href="/deposit"
             style={{
               padding: "12px",
               background: "#5b21b6",
@@ -301,7 +303,7 @@ export default function AccountTab({
             }}
           >
             <CreditCard size={15} /> Deposit
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -370,8 +372,6 @@ export default function AccountTab({
                   gap: 14,
                   cursor: "pointer",
                   width: "100%",
-                  textAlign: "left",
-                  color: "#fff",
                 }}
               >
                 <span style={{ color: "#9ca3af", flexShrink: 0 }}>

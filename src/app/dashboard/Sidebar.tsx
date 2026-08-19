@@ -57,7 +57,7 @@ const navItems = [
     icon: CreditCard,
   },
   { label: "Deposit", href: "/dashboard/deposit", icon: ArrowUpCircle },
-  { label: "Withdraw", href: "/dashboard/withdraw", icon: ArrowDownCircle },
+  { label: "Withdraw", href: "/withdraw", icon: ArrowDownCircle },
 ];
 
 export default function Sidebar() {

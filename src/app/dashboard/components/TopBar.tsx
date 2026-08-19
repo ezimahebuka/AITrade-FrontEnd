@@ -2,6 +2,7 @@
 
 import { CreditCard, RefreshCw } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import Link from "next/link";
 
 export default function TopBar() {
   const { user, loading, lastUpdated } = useAuth();
@@ -76,7 +77,24 @@ export default function TopBar() {
           gap: 6,
         }}
       >
-        <button
+        <Link
+          href="/withdraw"
+          style={{
+            padding: "10px 18px",
+            background: "#111827",
+            border: "1px solid #374151",
+            borderRadius: 10,
+            color: "#e5e7eb",
+            fontWeight: 700,
+            fontSize: 14,
+            textDecoration: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Withdraw
+        </Link>
+        <Link
+          href="/deposit"
           style={{
             padding: "10px 18px",
             background: "#5b21b6",
@@ -94,7 +112,7 @@ export default function TopBar() {
         >
           <CreditCard size={15} />
           Deposit
-        </button>
+        </Link>
         <div
           style={{
             fontSize: 11,

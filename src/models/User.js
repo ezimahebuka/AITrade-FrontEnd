@@ -28,6 +28,17 @@ const userSchema = new mongoose.Schema({
   verified: { type: Boolean, default: false },
   demoBalance: { type: Number, default: 10000 },
   liveBalance: { type: Number, default: 0 },
+  balances: {
+    btc: { type: Number, default: 0 },
+    ngn: { type: Number, default: 0 },
+  },
+  bankAccount: {
+    bankCode: { type: String, default: "" },
+    bankName: { type: String, default: "" },
+    accountNumber: { type: String, default: "" },
+    accountName: { type: String, default: "" },
+    verified: { type: Boolean, default: false },
+  },
   twoFactorEnabled: { type: Boolean, default: false },
   lastPasswordChange: { type: Date },
   identityVerified: { type: Boolean, default: false },
