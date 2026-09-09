@@ -3,6 +3,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Square, Info } from "lucide-react";
 import type { AuthUser } from "@/services/auth";
+import TradingViewWidget from "./TradingViewWidget";
+
+// Map robot pair names → TradingView tickers
+const TV_SYMBOL_MAP: Record<string, string> = {
+  "BTC/USD": "BINANCE:BTCUSDT",
+  "ETH/USD": "BINANCE:ETHUSDT",
+  "SOL/USD": "BINANCE:SOLUSDT",
+  "BNB/USD": "BINANCE:BNBUSDT",
+  "XAU/USD": "OANDA:XAUUSD",
+  "EUR/USD": "FX:EURUSD",
+  "GBP/USD": "FX:GBPUSD",
+  "USD/JPY": "FX:USDJPY",
+  "XRP/USD": "BINANCE:XRPUSDT",
+  "LTC/USD": "BINANCE:LTCUSDT",
+  "ADA/USD": "BINANCE:ADAUSDT",
+};
 
 const strategies = [
   {
@@ -86,8 +102,7 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
   const [loadingState, setLoadingState] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
-  const chartCanvas = useRef<HTMLCanvasElement>(null);
-  const chartHistory = useRef<number[]>([]);
+  // removed canvas refs — now using TradingView widget
 
   const estimatedLow = tradeAmount
     ? (parseFloat(tradeAmount) * 0.08).toFixed(2)
@@ -175,67 +190,7 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
     };
   }, [robotState?.active, reloadUser]);
 
-  useEffect(() => {
-    const canvas = chartCanvas.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const w = canvas.width;
-    const h = canvas.height;
-
-    if (chartHistory.current.length === 0) {
-      let current = h / 2;
-      for (let i = 0; i < 80; i += 1) {
-        current = Math.max(
-          18,
-          Math.min(h - 18, current + (Math.random() - 0.5) * 10),
-        );
-        chartHistory.current.push(current);
-      }
-    }
-
-    let frame = 0;
-    const draw = () => {
-      const points = chartHistory.current;
-      const step = w / (points.length - 1);
-      const positive = (robotState?.totalProfit ?? 0) >= 0;
-      const color = positive ? "#10b981" : "#ef4444";
-
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
-      ctx.lineWidth = 1;
-      for (let i = 1; i < 4; i += 1) {
-        ctx.beginPath();
-        ctx.moveTo(0, (h / 4) * i);
-        ctx.lineTo(w, (h / 4) * i);
-        ctx.stroke();
-      }
-
-      ctx.beginPath();
-      points.forEach((y, index) => {
-        const x = index * step;
-        if (index === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      const last = points[points.length - 1];
-      const next = Math.max(
-        18,
-        Math.min(h - 18, last + (Math.random() - 0.5) * 6),
-      );
-      points.push(next);
-      if (points.length > 80) points.shift();
-      frame = requestAnimationFrame(draw);
-    };
-
-    draw();
-    return () => cancelAnimationFrame(frame);
-  }, [robotState]);
-
+  // (canvas animation removed — TradingView widget used instead)
   const runRobot = async (action: "start" | "stop") => {
     setError(null);
     if (action === "start") {
@@ -833,25 +788,26 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
               background: "#111827",
               border: "1px solid #1f2937",
               borderRadius: 14,
-              padding: 18,
+              overflow: "hidden",
             }}
           >
+            {/* Card header: pair · side, profit, status badge */}
             <div
               style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 gap: 12,
-                marginBottom: 16,
+                padding: "16px 18px 14px",
               }}
             >
               <div>
                 <div
-                  style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}
+                  style={{ fontSize: 12, color: "#6b7280", marginBottom: 4 }}
                 >
                   {chartLabel}
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>
                   {robotState
                     ? formatCurrency(robotState.totalProfit)
                     : "$0.00"}
@@ -859,59 +815,90 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
               </div>
               <div
                 style={{
-                  background: "rgba(91,33,182,0.12)",
+                  background: robotState?.active
+                    ? "rgba(16,185,129,0.12)"
+                    : "rgba(91,33,182,0.12)",
                   borderRadius: 999,
-                  padding: "8px 14px",
-                  color: "#a78bfa",
+                  padding: "8px 16px",
+                  color: robotState?.active ? "#10b981" : "#a78bfa",
                   fontSize: 12,
                   fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}
               >
+                {robotState?.active && (
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      background: "#10b981",
+                      borderRadius: "50%",
+                      display: "inline-block",
+                      animation: "rt-pulse 1.5s ease-in-out infinite",
+                    }}
+                  />
+                )}
                 {robotState?.status?.toUpperCase() || "IDLE"}
               </div>
             </div>
-            <canvas
-              ref={chartCanvas}
-              width={900}
-              height={220}
-              style={{ width: "100%", height: 220, borderRadius: 14 }}
-            />
+
+            {/* TradingView chart */}
             <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginTop: 16,
-                gap: 12,
-              }}
+              style={{ width: "100%", background: "#0d1117" }}
+              className="robot-tv-sizer"
             >
-              <div style={{ color: "#9ca3af", fontSize: 12 }}>
-                Target return {robotState?.targetReturnPercent.toFixed(1)}% ·{" "}
-                {completedRate} complete
-              </div>
-              <div style={{ color: "#9ca3af", fontSize: 12 }}>
-                {robotState
-                  ? `Ends ${formatDate(robotState.endsAt)}`
-                  : "No active robot"}
-              </div>
+              <TradingViewWidget
+                key={robotState?.pair ?? "BTC/USD"}
+                symbol={
+                  TV_SYMBOL_MAP[robotState?.pair ?? "BTC/USD"] ??
+                  "BINANCE:BTCUSDT"
+                }
+                theme="dark"
+                height="100%"
+              />
             </div>
-            <div
-              style={{
-                width: "100%",
-                height: 8,
-                background: "#0f172a",
-                borderRadius: 999,
-                marginTop: 12,
-              }}
-            >
+
+            {/* Card footer: target return + ends date + progress bar */}
+            <div style={{ padding: "14px 18px 18px" }}>
               <div
                 style={{
-                  width: `${robotProgress}%`,
-                  height: "100%",
-                  background: "linear-gradient(90deg, #7c3aed, #10b981)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  marginBottom: 10,
+                }}
+              >
+                <div style={{ color: "#9ca3af", fontSize: 12 }}>
+                  Target return {robotState?.targetReturnPercent.toFixed(1)}% ·{" "}
+                  {completedRate}% complete
+                </div>
+                <div style={{ color: "#9ca3af", fontSize: 12 }}>
+                  {robotState
+                    ? `Ends ${formatDate(robotState.endsAt)}`
+                    : "No active robot"}
+                </div>
+              </div>
+              <div
+                style={{
+                  width: "100%",
+                  height: 6,
+                  background: "#0f172a",
                   borderRadius: 999,
                 }}
-              />
+              >
+                <div
+                  style={{
+                    width: `${robotProgress}%`,
+                    height: "100%",
+                    background: "linear-gradient(90deg, #7c3aed, #10b981)",
+                    borderRadius: 999,
+                    transition: "width 0.5s ease",
+                  }}
+                />
+              </div>
             </div>
           </div>
 
@@ -960,6 +947,19 @@ export default function RobotTab({ user, reloadUser }: RobotTabProps) {
           </div>
         </div>
       )}
+
+      <style>{`
+        @keyframes rt-pulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50%       { opacity: 0.4; transform: scale(0.8); }
+        }
+        /* Mobile */
+        .robot-tv-sizer { height: 380px; }
+        /* Tablet */
+        @media (min-width: 640px)  { .robot-tv-sizer { height: 460px; } }
+        /* Desktop */
+        @media (min-width: 1024px) { .robot-tv-sizer { height: 520px; } }
+      `}</style>
     </div>
   );
 }
